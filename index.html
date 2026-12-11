@@ -105,6 +105,11 @@ th{color:var(--muted);font-size:12px;font-weight:800}
 .tabs5:after{content:none}
 .tabs5 .tab{font-size:11.5px;padding:9px 2px;text-align:center;white-space:normal;line-height:1.25;flex:none}
 
+/* شيت شرح التثبيت */
+#installHelp{position:fixed;inset:0;background:rgba(17,24,39,.45);display:none;align-items:flex-end;z-index:80}
+#installHelp.on{display:flex}
+#installHelp .sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+
 </style>
 </head>
 <body>
@@ -127,6 +132,7 @@ th{color:var(--muted);font-size:12px;font-weight:800}
     </div>
     <button class="btn" id="authBtn" onclick="doAuth()">دخول</button>
     <p class="small muted center mt12">لو نسيت الباسورد، كلّم الإدارة على 01099508616</p>
+    <button id="gateInstall" class="btn ghost mt8 hidden" onclick="installNow()">ثبّت التطبيق على الشاشة</button>
   </div>
 </div>
 
@@ -139,6 +145,17 @@ th{color:var(--muted);font-size:12px;font-weight:800}
       <div class="tagline">صنايعي أمين في منطقتك</div>
     </div>
     <button class="btn sm ghost" onclick="openOrders()">طلباتي</button>
+  </div>
+
+  <div class="card hidden" id="installCard">
+    <div class="row between">
+      <div class="grow">
+        <b>ثبّت التطبيق على شاشتك</b>
+        <div class="small muted mt8">يفتح بضغطة من غير ما تدور على اللينك، وبياخد مساحة أصغر.</div>
+      </div>
+    </div>
+    <button class="btn mt12" onclick="installNow()">ثبّت التطبيق</button>
+    <button class="btn ghost mt8" onclick="installLater()">مش دلوقتي</button>
   </div>
 
   <div class="card">
@@ -204,6 +221,15 @@ th{color:var(--muted);font-size:12px;font-weight:800}
     <div style="width:64px"></div>
   </div>
   <div id="trackBody"></div>
+</div>
+
+<!-- شرح التثبيت -->
+<div id="installHelp">
+  <div class="sheet">
+    <h3>إزاي تضيفه على الشاشة؟</h3>
+    <div id="installSteps" class="small muted mt8"></div>
+    <button class="btn mt12" onclick="closeInstallHelp()">تمام</button>
+  </div>
 </div>
 
 <!-- طلباتي -->
@@ -628,7 +654,77 @@ function callSupport() {
   location.href = 'tel:' + p;
 }
 
+var INSTALL_PROMPT = null;
+
+function isStandalone() {
+  try {
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+  } catch (e) {}
+  return window.navigator.standalone === true;
+}
+
+function installDismissed() {
+  var t = SN.LSget('installLater', 0);
+  return t && (Date.now() - t) < 7 * 24 * 60 * 60 * 1000;
+}
+
+function refreshInstall() {
+  var hide = isStandalone() || installDismissed();
+  ['installCard', 'gateInstall'].forEach(function (id) {
+    var e = SN.el(id);
+    if (!e) return;
+    if (hide) e.classList.add('hidden'); else e.classList.remove('hidden');
+  });
+}
+
+function installNow() {
+  if (INSTALL_PROMPT) {
+    INSTALL_PROMPT.prompt();
+    var pr = INSTALL_PROMPT;
+    INSTALL_PROMPT = null;
+    if (pr.userChoice && pr.userChoice.then) pr.userChoice.then(function () { refreshInstall(); });
+    return;
+  }
+  showInstallHelp();
+}
+
+function installLater() {
+  SN.LSset('installLater', Date.now());
+  refreshInstall();
+}
+
+function showInstallHelp() {
+  var ua = navigator.userAgent || '';
+  var steps;
+  if (/iPhone|iPad|iPod/i.test(ua)) {
+    steps = 'من سفاري: دوس على زرار المشاركة (المربع اللي فيه سهم لفوق) تحت في النص، وبعدين اختار «Add to Home Screen» أو «إضافة إلى الشاشة الرئيسية»، وبعدين «إضافة».';
+  } else if (/Android/i.test(ua)) {
+    steps = 'من كروم: دوس على النقط التلاتة فوق على اليمين، وبعدين «Install app» أو «Add to Home screen»، وبعدين «تثبيت».';
+  } else {
+    steps = 'من كروم أو سفاري: من قائمة المتصفح اختار «Install app» أو «Add to Home screen»، وبعدين «تثبيت».';
+  }
+  SN.el('installSteps').textContent = steps;
+  SN.el('installHelp').classList.add('on');
+}
+
+function closeInstallHelp() {
+  SN.el('installHelp').classList.remove('on');
+}
+
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault();
+  INSTALL_PROMPT = e;
+  refreshInstall();
+});
+
+window.addEventListener('appinstalled', function () {
+  INSTALL_PROMPT = null;
+  SN.LSset('installLater', Date.now() + 3650 * 24 * 60 * 60 * 1000);
+  refreshInstall();
+});
+
 init();
+refreshInstall();
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
 </script>
 </body>
