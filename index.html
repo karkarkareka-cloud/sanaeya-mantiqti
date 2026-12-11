@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>صنايعية منطقتي</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- بوابة الكود -->
+<div id="gate" class="wrap gate hidden">
+  <div class="logo" id="gateLogo"></div>
+  <h1 class="center">صنايعية منطقتي</h1>
+  <p class="center muted mt8">سباك، كهربائي، نجار... يجيلك البيت</p>
+  <div class="card mt16">
+    <div class="tabs mb8">
+      <div class="tab on" id="tabIn" onclick="authTab('in')">دخول</div>
+      <div class="tab" id="tabUp" onclick="authTab('up')">حساب جديد</div>
+    </div>
+    <label class="field"><span>رقم الموبايل</span><input id="aPhone" inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="tel"></label>
+    <label class="field"><span>الباسورد</span><input id="aPass" type="password" placeholder="6 حروف أو أرقام على الأقل"></label>
+    <div id="signupExtra" class="hidden">
+      <label class="field"><span>اسمك</span><input id="aName" placeholder="الاسم"></label>
+      <div class="field"><span>حيّك</span><div class="chips" id="aAreas"></div></div>
+    </div>
+    <button class="btn" id="authBtn" onclick="doAuth()">دخول</button>
+    <p class="small muted center mt12">لو نسيت الباسورد، كلّم الإدارة على 01099508616</p>
+  </div>
+</div>
+
+<!-- الرئيسية -->
+<div id="home" class="wrap hidden">
+  <div class="brandbar">
+    <div class="logo" id="homeLogo"></div>
+    <div class="grow">
+      <div class="brandname">صنايعية منطقتي</div>
+      <div class="tagline">صنايعي أمين في منطقتك</div>
+    </div>
+    <button class="btn sm ghost" onclick="openOrders()">طلباتي</button>
+  </div>
+
+  <div class="card">
+    <div class="row between mb8"><h3>اختار الحي</h3></div>
+    <div class="chips" id="areaChips"></div>
+  </div>
+
+  <div class="card">
+    <h3 class="mb8">محتاج صنايعي في إيه؟</h3>
+    <div class="trades" id="tradeGrid"></div>
+    <button class="btn mt16" onclick="goForm()">اطلب صنايعي</button>
+  </div>
+
+  <div class="card">
+    <div class="row between">
+      <div>
+        <h3>إزاي بيشتغل؟</h3>
+        <p class="small muted mt8">تختار الصنعة وتوصف المشكلة، الصنايعي بيشوف الطلب ويقول سعره، وانت توافق. الدفع للصنايعي كاش في إيده.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- طلب جديد -->
+<div id="form" class="wrap hidden">
+  <div class="brandbar">
+    <button class="btn sm ghost" onclick="show('home')">رجوع</button>
+    <div class="grow center"><b id="formTitle">طلب صنايعي</b></div>
+    <div style="width:64px"></div>
+  </div>
+  <div class="card">
+    <div class="chips mb8" id="formAreaChips"></div>
+    <div class="row mt12" style="gap:8px">
+      <span class="pill green" id="formTradePill"></span>
+      <button class="btn sm ghost" onclick="show('home')">تغيير الصنعة</button>
+    </div>
+  </div>
+  <div class="card">
+    <label class="field"><span>قولنا المشكلة</span><textarea id="fDesc" placeholder="مثال: الحنفية في الحمام بتنقط والمواسير مسدودة"></textarea></label>
+    <div class="field"><span>صورة (اختياري)</span>
+      <input type="file" id="fPhoto" accept="image/*" onchange="pickPhoto(this)" style="display:none">
+      <button type="button" class="btn sec" onclick="document.getElementById('fPhoto').click()">أضف صورة للمشكلة</button>
+      <div id="photoPrev" class="hidden mt8">
+        <img id="photoImg" style="width:100%;border-radius:12px" alt="">
+        <button type="button" class="btn ghost mt8" onclick="clearPhoto()">شيل الصورة</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <label class="field"><span>اسمك</span><input id="fName" placeholder="الاسم"></label>
+    <label class="field"><span>رقم الموبايل</span><input id="fPhone" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+    <label class="field"><span>العنوان بالتفصيل</span><input id="fAddress" placeholder="اسم الشارع، رقم العمارة، الدور"></label>
+  </div>
+  <button class="btn" id="submitBtn" onclick="submitJob()">اطلب الصنايعي</button>
+  <p class="small muted center mt12">الدفع للصنايعي كاش بعد ما يخلص الشغلانة.</p>
+</div>
+
+<!-- متابعة الطلب -->
+<div id="track" class="wrap hidden">
+  <div class="brandbar">
+    <button class="btn sm ghost" onclick="show('home');stopPoll()">رجوع</button>
+    <div class="grow center"><b>متابعة الطلب</b></div>
+    <div style="width:64px"></div>
+  </div>
+  <div id="trackBody"></div>
+</div>
+
+<!-- طلباتي -->
+<div id="orders" class="wrap hidden">
+  <div class="brandbar">
+    <button class="btn sm ghost" onclick="show('home')">رجوع</button>
+    <div class="grow center"><b>طلباتي</b></div>
+    <div style="width:64px"></div>
+  </div>
+  <div id="ordersBody"></div>
+</div>
+
+<div class="nav" id="nav">
+  <button id="navHome" onclick="show('home')"><span class="i">⌂</span>الرئيسية</button>
+  <button id="navOrders" onclick="openOrders()"><span class="i">▤</span>طلباتي</button>
+  <button onclick="callSupport()"><span class="i">☎</span>كلّمنا</button>
+  <button onclick="SN.signout();location.reload()"><span class="i">⎋</span>خروج</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="sn.js"></script>
+<script>
+var BOOT = null, CUR = { trade: null, area: null }, JOB = null, POLL = null, PHOTO = '';
+
+document.getElementById('gateLogo').innerHTML = SN.logo();
+document.getElementById('homeLogo').innerHTML = SN.logo();
+
+function show(id) {
+  ['gate','home','form','track','orders'].forEach(function (s) { SN.el(s).classList.add('hidden'); });
+  SN.el(id).classList.remove('hidden');
+  SN.el('nav').classList.toggle('hidden', id === 'gate');
+  ['navHome','navOrders'].forEach(function (n) { SN.el(n).classList.remove('on'); });
+  if (id === 'home') SN.el('navHome').classList.add('on');
+  if (id === 'orders') SN.el('navOrders').classList.add('on');
+  window.scrollTo(0, 0);
+}
+
+var AUTHMODE = 'in', AAREA = null;
+
+function authTab(m) {
+  AUTHMODE = m;
+  SN.el('tabIn').classList.toggle('on', m === 'in');
+  SN.el('tabUp').classList.toggle('on', m === 'up');
+  SN.el('signupExtra').classList.toggle('hidden', m === 'in');
+  SN.el('authBtn').textContent = m === 'in' ? 'دخول' : 'اعمل حساب';
+  renderAuthAreas();
+}
+
+function renderAuthAreas() {
+  var box = SN.el('aAreas'); if (!box || !BOOT) return;
+  if (!AAREA) AAREA = (BOOT.areas && BOOT.areas[0]) ? BOOT.areas[0].k : 'ein';
+  box.innerHTML = '';
+  (BOOT.areas || []).forEach(function (a) {
+    var c = document.createElement('div');
+    c.className = 'chip' + (AAREA === a.k ? ' on' : '');
+    c.textContent = a.n;
+    c.onclick = function () { AAREA = a.k; renderAuthAreas(); };
+    box.appendChild(c);
+  });
+}
+
+async function doAuth() {
+  var phone = (SN.el('aPhone').value || '').trim();
+  var pass = (SN.el('aPass').value || '').trim();
+  if (!/^01[0-9]{9}$/.test(phone)) { SN.toast('رقم الموبايل لازم 11 رقم ويبدأ بـ 01'); return; }
+  if (pass.length < 6) { SN.toast('الباسورد 6 حروف أو أرقام على الأقل'); return; }
+  var b = SN.el('authBtn'); b.disabled = true;
+  try {
+    if (AUTHMODE === 'up') {
+      var nm = (SN.el('aName').value || '').trim();
+      if (!nm) { SN.toast('اكتب اسمك'); return; }
+      await SN.signup(phone, pass, nm, AAREA);
+    } else {
+      await SN.signin(phone, pass);
+    }
+    SN.LSset('phone', phone);
+    await enter();
+  } catch (e) {
+    var c = e && e.code;
+    SN.toast(c === 'exists' ? 'الرقم ده معمول له حساب، جرب تدخل' : c === 'phone' ? 'رقم غلط' : c === 'invalid_credentials' ? 'الرقم أو الباسورد غلط' : 'حصلت مشكلة، جرب تاني');
+  } finally { b.disabled = false; }
+}
+
+async function enter() {
+  var b = await SN.rpc('sn_boot', {});
+  if (!b || !b.ok) { SN.clearToken(); show('gate'); return; }
+  BOOT = b; SN.maps(b);
+  CUR.area = SN.LSget('area', (b.areas && b.areas[0] ? b.areas[0].k : 'ein'));
+  AAREA = CUR.area;
+  renderHome(); show('home');
+}
+
+async function init() {
+  if (SN.token()) { await enter(); }
+  else { show('gate'); authTab('in'); }
+}
+
+function renderHome() {
+  var g = SN.el('tradeGrid'); g.innerHTML = '';
+  (BOOT.trades || []).forEach(function (t) {
+    var d = document.createElement('div');
+    d.className = 'trade' + (CUR.trade === t.k ? ' on' : '');
+    d.innerHTML = '<span class="n">' + SN.esc(t.n) + '</span>';
+    d.onclick = function () { CUR.trade = t.k; renderHome(); };
+    g.appendChild(d);
+  });
+  var ac = SN.el('areaChips'); ac.innerHTML = '';
+  (BOOT.areas || []).forEach(function (a) {
+    var c = document.createElement('div');
+    c.className = 'chip' + (CUR.area === a.k ? ' on' : '');
+    c.textContent = a.n;
+    c.onclick = function () { CUR.area = a.k; SN.LSset('area', a.k); renderHome(); };
+    ac.appendChild(c);
+  });
+}
+
+function goForm() {
+  if (!CUR.trade) { SN.toast('اختار الصنعة الأول'); return; }
+  SN.el('formTradePill').textContent = SN.tradeName(CUR.trade);
+  var ac = SN.el('formAreaChips'); ac.innerHTML = '';
+  (BOOT.areas || []).forEach(function (a) {
+    var c = document.createElement('div');
+    c.className = 'chip' + (CUR.area === a.k ? ' on' : '');
+    c.textContent = a.n;
+    c.onclick = function () { CUR.area = a.k; SN.LSset('area', a.k); goForm(); };
+    ac.appendChild(c);
+  });
+  SN.el('fName').value = SN.LSget('name', '');
+  SN.el('fPhone').value = SN.LSget('phone', '');
+  SN.el('fAddress').value = SN.LSget('address', '');
+  show('form');
+}
+
+function clearPhoto() { PHOTO=''; SN.el('photoPrev').classList.add('hidden'); SN.el('fPhoto').value=''; }
+
+function pickPhoto(inp) {
+  var f = inp.files && inp.files[0]; if (!f) return;
+  var img = new Image(), fr = new FileReader();
+  fr.onload = function () {
+    img.onload = function () {
+      var max = 900, w = img.width, h = img.height;
+      if (w > h && w > max) { h = Math.round(h * max / w); w = max; }
+      else if (h >= w && h > max) { w = Math.round(w * max / h); h = max; }
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      PHOTO = c.toDataURL('image/jpeg', 0.6);
+      SN.el('photoImg').src = PHOTO;
+      SN.el('photoPrev').classList.remove('hidden');
+    };
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(f);
+}
+
+async function submitJob() {
+  var name = (SN.el('fName').value || '').trim();
+  var phone = (SN.el('fPhone').value || '').trim();
+  var addr = (SN.el('fAddress').value || '').trim();
+  var desc = (SN.el('fDesc').value || '').trim();
+  if (!name) { SN.toast('اكتب اسمك'); return; }
+  if (!/^01[0-9]{9}$/.test(phone)) { SN.toast('رقم الموبايل لازم 11 رقم ويبدأ بـ 01'); return; }
+  if (addr.length < 6) { SN.toast('اكتب العنوان بالتفصيل'); return; }
+  SN.LSset('name', name); SN.LSset('phone', phone); SN.LSset('address', addr);
+  var b = SN.el('submitBtn'); b.disabled = true; b.textContent = 'بنسجل طلبك...';
+  try {
+    var r = await SN.rpc('sn_create_job', {
+      p_name: name, p_phone: phone, p_area: CUR.area,
+      p_address: addr, p_trade: CUR.trade, p_desc: desc, p_photo: PHOTO
+    });
+    if (!r || !r.ok) { SN.toast(r && r.error === 'code' ? 'الكود غلط' : 'الطلب ما اتسجلش، جرب تاني'); return; }
+    JOB = r.job_id; PHOTO = ''; SN.el('fDesc').value = ''; SN.el('photoPrev').classList.add('hidden'); SN.el('fPhoto').value = '';
+    openTrack(r.job_id);
+  } catch (e) { SN.toast('مشكلة في الاتصال'); }
+  finally { b.disabled = false; b.textContent = 'اطلب الصنايعي'; }
+}
+
+function stopPoll() { if (POLL) { clearInterval(POLL); POLL = null; } }
+
+async function openTrack(id) {
+  JOB = id; show('track');
+  SN.el('trackBody').innerHTML = '<div class="card center"><div class="spinner" style="margin:0 auto"></div><p class="muted mt12">بنجهز الطلب...</p></div>';
+  await refreshTrack();
+  stopPoll();
+  POLL = setInterval(refreshTrack, 4000);
+}
+
+async function refreshTrack() {
+  if (!JOB) return;
+  try {
+    var j = await SN.rpc('sn_job_public', { p_job_id: JOB });
+    if (!j || !j.ok) return;
+    renderTrack(j);
+    if (['done','cancelled','no_tradesman'].indexOf(j.status) >= 0) stopPoll();
+  } catch (e) {}
+}
+
+function statusPill(s) {
+  var m = {
+    new: ['amber', 'بندور على صنايعي'], accepted: ['blue', 'صنايعي قبل الطلب'], confirmed: ['blue', 'مستني الصنايعي'],
+    enroute: ['blue', 'الصنايعي في الطريق'], done: ['green', 'تم التنفيذ'], cancelled: ['red', 'الطلب اتلغى'],
+    no_tradesman: ['red', 'مفيش صنايعي متاح']
+  };
+  var v = m[s] || ['grey', s];
+  return '<span class="pill ' + v[0] + '">' + v[1] + '</span>';
+}
+
+function renderTrack(j) {
+  var h = '';
+  h += '<div class="card"><div class="row between"><div><h3>' + SN.esc(SN.tradeName(j.trade)) + '</h3><p class="small muted">' + SN.esc(SN.areaName(j.area)) + ' · ' + SN.ago(j.created_at) + '</p></div>' + statusPill(j.status) + '</div>';
+  if (j.description) h += '<p class="mt12 small">' + SN.esc(j.description) + '</p>';
+  if (j.photo) h += '<img src="' + j.photo + '" style="width:100%;border-radius:12px;margin-top:10px" alt="">';
+  h += '</div>';
+
+  if (j.status === 'new') {
+    h += '<div class="card center"><div class="spinner" style="margin:0 auto"></div><h3 class="mt12">بندور على صنايعي في ' + SN.esc(SN.areaName(j.area)) + '</h3><p class="small muted mt8">أول ما حد يقبل الطلب هيظهرلك اسمه وسعره هنا.</p></div>';
+    h += '<button class="btn ghost" onclick="cancelJob()">إلغاء الطلب</button>';
+  }
+
+  if (j.status === 'no_tradesman') {
+    h += '<div class="card center"><h3>مفيش صنايعي متاح دلوقتي</h3><p class="small muted mt8">الإدارة بتشوف طلبك وهنبعتلك صنايعي في أقرب وقت. لو مستعجل كلمنا.</p></div>';
+    h += '<button class="btn" onclick="callSupport()">كلّم الإدارة</button>';
+  }
+
+  if (j.tradesman && ['accepted','confirmed','enroute','done'].indexOf(j.status) >= 0) {
+    var t = j.tradesman;
+    h += '<div class="card"><div class="row between"><div><h3>' + SN.esc(t.name) + '</h3><p class="small muted">' + (t.rating ? '★ ' + t.rating + ' · ' : '') + (t.jobs_done || 0) + ' شغلانة خلصها</p></div>';
+    h += '<a class="btn sm sec" href="tel:' + SN.esc(t.phone) + '">اتصال</a></div>';
+    if (j.price) h += '<div class="row between mt12" style="align-items:flex-end"><span class="muted">السعر اللي قاله</span><span class="price">' + Number(j.price).toLocaleString('ar-EG') + ' ج</span></div>';
+    h += '</div>';
+  }
+
+  if (j.status === 'accepted') {
+    h += '<div class="card"><h3>موافق على السعر؟</h3><p class="small muted mt8">لو وافقت، الصنايعي هيمشي عليك. الدفع له كاش بعد الشغل.</p><button class="btn mt12" onclick="confirmPrice()">موافق، خليه يجي</button><button class="btn ghost mt8" onclick="cancelJob()">مش موافق، إلغاء</button></div>';
+  }
+
+  if (j.status === 'confirmed' || j.status === 'enroute') {
+    var steps = [
+      ['اتقبل الطلب', true],
+      ['الصنايعي في الطريق', j.status === 'enroute'],
+      ['الشغل خلص', false]
+    ];
+    h += '<div class="card"><h3 class="mb8">حالة الطلب</h3><div class="timeline">' + steps.map(function (s) {
+      return '<div class="step' + (s[1] ? ' on' : '') + '"><span class="dot"></span><span class="t">' + s[0] + '</span></div>';
+    }).join('') + '</div>';
+    h += '<button class="btn sec mt12" onclick="markDone()">الشغل خلص</button></div>';
+  }
+
+  if (j.status === 'done') {
+    if (j.rating) {
+      h += '<div class="card center"><h3>شكراً لتقييمك</h3><p class="mt8">' + j.rating + ' ★</p></div>';
+    } else {
+      h += '<div class="card"><h3>قيّم الصنايعي</h3><div class="chips mt12" id="rateChips" style="flex-wrap:nowrap;gap:6px">' +
+        [1,2,3,4,5].map(function (n) { return '<div class="chip" style="flex:1;text-align:center;padding:12px 0" data-n="' + n + '" onclick="setRate(' + n + ')">' + n + ' ★</div>'; }).join('') +
+        '</div><button class="btn mt12" onclick="sendRate()">ابعت التقييم</button></div>';
+    }
+  }
+
+  if (j.status === 'cancelled') {
+    h += '<div class="card center"><h3>الطلب اتلغى</h3><p class="small muted mt8">' + SN.esc(j.cancel_reason || '') + '</p></div>';
+    h += '<button class="btn" onclick="show(\'home\')">اطلب تاني</button>';
+  }
+  SN.el('trackBody').innerHTML = h;
+}
+
+var RATE = 0;
+function setRate(n) {
+  RATE = n;
+  Array.prototype.forEach.call(document.querySelectorAll('#rateChips .chip'), function (c) {
+    c.classList.toggle('on', Number(c.getAttribute('data-n')) === n);
+  });
+}
+async function sendRate() {
+  if (!RATE) { SN.toast('اختار عدد النجوم'); return; }
+  await SN.rpc('sn_customer_action', { p_job_id: JOB, p_action: 'rate', p_rating: RATE, p_review: null });
+  SN.toast('تم، شكراً'); refreshTrack();
+}
+async function confirmPrice() {
+  await SN.rpc('sn_customer_action', { p_job_id: JOB, p_action: 'confirm' });
+  SN.toast('تمام، الصنايعي جاي'); refreshTrack();
+}
+async function markDone() {
+  await SN.rpc('sn_customer_action', { p_job_id: JOB, p_action: 'done' });
+  SN.toast('تم'); refreshTrack();
+}
+async function cancelJob() {
+  if (!confirm('متأكد إنك عايز تلغي الطلب؟')) return;
+  await SN.rpc('sn_customer_action', { p_job_id: JOB, p_action: 'cancel', p_review: 'العميل لغى' });
+  SN.toast('الطلب اتلغى'); refreshTrack();
+}
+
+async function openOrders() {
+  show('orders');
+  SN.el('ordersBody').innerHTML = '<div class="card center"><div class="spinner" style="margin:0 auto"></div></div>';
+  var rows = await SN.rpc('sn_my_jobs', {});
+  if (!rows || !rows.length) { SN.el('ordersBody').innerHTML = '<div class="card center"><h3>مفيش طلبات لسه</h3><p class="small muted mt8">أول ما تطلب صنايعي هيظهر هنا.</p></div>'; return; }
+  SN.el('ordersBody').innerHTML = rows.map(function (j) {
+    return '<div class="card" onclick="openTrack(\'' + j.id + '\')"><div class="row between"><div><h3>' + SN.esc(SN.tradeName(j.trade)) + '</h3><p class="small muted">' + SN.esc(SN.areaName(j.area)) + ' · ' + SN.ago(j.created_at) + '</p></div>' + statusPill(j.status) + '</div></div>';
+  }).join('');
+}
+
+function callSupport() {
+  var p = (BOOT && BOOT.support) ? BOOT.support : '01099508616';
+  location.href = 'tel:' + p;
+}
+
+init();
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
+</script>
+</body>
+</html>
