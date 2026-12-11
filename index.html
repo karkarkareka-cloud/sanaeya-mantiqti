@@ -15,7 +15,8 @@
   --r:16px; --sh:0 1px 2px rgba(17,24,39,.06),0 8px 24px rgba(17,24,39,.05);
 }
 *{box-sizing:border-box}
-html,body{margin:0;padding:0}
+html,a{color:inherit;text-decoration:none}
+body{margin:0;padding:0}
 body{font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.6;-webkit-tap-highlight-color:transparent}
 .wrap{max-width:520px;margin:0 auto;padding:14px 14px 96px}
 .hidden{display:none!important}
@@ -495,8 +496,8 @@ async function refreshTrack() {
 
 function statusPill(s) {
   var m = {
-    new: ['amber', 'بندور على صنايعي'], accepted: ['blue', 'صنايعي قبل الطلب'], confirmed: ['blue', 'مستني الصنايعي'],
-    enroute: ['blue', 'الصنايعي في الطريق'], done: ['green', 'تم التنفيذ'], cancelled: ['red', 'الطلب اتلغى'],
+    new: ['amber', 'بندور على صنايعي'], accepted: ['blue', 'تم الاتفاق'], confirmed: ['blue', 'تم الاتفاق'],
+    enroute: ['amber', 'بدء العمل'], done: ['green', 'خلصت'], cancelled: ['red', 'الطلب اتلغى'],
     no_tradesman: ['red', 'مفيش صنايعي متاح']
   };
   var v = m[s] || ['grey', s];
@@ -529,14 +530,14 @@ function renderTrack(j) {
   }
 
   if (j.status === 'accepted') {
-    h += '<div class="card"><h3>موافق على السعر؟</h3><p class="small muted mt8">لو وافقت، الصنايعي هيمشي عليك. الدفع له كاش بعد الشغل.</p><button class="btn mt12" onclick="confirmPrice()">موافق، خليه يجي</button><button class="btn ghost mt8" onclick="cancelJob()">مش موافق، إلغاء</button></div>';
+    h += '<div class="card"><h3>موافق على السعر؟</h3><p class="small muted mt8">لو وافقت، الصنايعي هيمشي عليك. الدفع له كاش بعد الشغل. لو مش موافق، الطلب يرجع تاني لكل الصنايعية في منطقتك.</p><button class="btn mt12" onclick="confirmPrice()">موافق، خليه يجي</button><button class="btn ghost mt8" onclick="requote()">مش موافق، رجّع الطلب للصنايعية</button></div>';
   }
 
   if (j.status === 'confirmed' || j.status === 'enroute') {
     var steps = [
-      ['اتقبل الطلب', true],
-      ['الصنايعي في الطريق', j.status === 'enroute'],
-      ['الشغل خلص', false]
+      ['تم الاتفاق على السعر', true],
+      ['بدء العمل', j.status === 'enroute'],
+      ['خلصت', false]
     ];
     h += '<div class="card"><h3 class="mb8">حالة الطلب</h3><div class="timeline">' + steps.map(function (s) {
       return '<div class="step' + (s[1] ? ' on' : '') + '"><span class="dot"></span><span class="t">' + s[0] + '</span></div>';
@@ -545,6 +546,16 @@ function renderTrack(j) {
   }
 
   if (j.status === 'done') {
+    if (!j.paid_customer) {
+      h += '<div class="card"><h3>دفعت كام للصنايعي؟</h3><p class="small muted mt8">اكتب المبلغ اللي دفعته كاش، والصنايعي هيأكد نفس المبلغ.</p>' +
+        '<label class="field mt8"><span>المبلغ (جنيه)</span><input id="paidAmt" inputmode="numeric" placeholder="مثال: 250"></label>' +
+        '<button class="btn" onclick="sendPaid()">تأكيد المبلغ</button></div>';
+    } else {
+      var ps = j.payment_status === 'matched' ? ['green', 'المبلغ متطابق مع الصنايعي'] : j.payment_status === 'mismatch' ? ['red', 'المبلغ مختلف، الإدارة هتراجعه'] : ['amber', 'مستني تأكيد الصنايعي'];
+      h += '<div class="card"><div class="row between"><h3>المبلغ المدفوع</h3><span class="pill ' + ps[0] + '">' + ps[1] + '</span></div>' +
+        '<div class="kv"><span>انت كتبت</span><b>' + Number(j.paid_customer).toLocaleString('ar-EG') + ' ج</b></div>' +
+        (j.paid_tradesman ? '<div class="kv"><span>الصنايعي كتب</span><b>' + Number(j.paid_tradesman).toLocaleString('ar-EG') + ' ج</b></div>' : '') + '</div>';
+    }
     if (j.rating) {
       h += '<div class="card center"><h3>شكراً لتقييمك</h3><p class="mt8">' + j.rating + ' ★</p></div>';
     } else {
@@ -577,6 +588,21 @@ async function confirmPrice() {
   await SN.rpc('sn_customer_action', { p_job_id: JOB, p_action: 'confirm' });
   SN.toast('تمام، الصنايعي جاي'); refreshTrack();
 }
+async function requote() {
+  if (!confirm('هيرجع الطلب يتوزع على الصنايعية تاني. متأكد؟')) return;
+  var r = await SN.rpc('sn_customer_action', { p_job_id: JOB, p_action: 'requote' });
+  SN.toast(r && r.ok ? 'رجع الطلب للصنايعية' : 'ما اتنفذش');
+  refreshTrack();
+}
+
+async function sendPaid() {
+  var v = Number((SN.el('paidAmt').value || '').replace(/[^\d.]/g, ''));
+  if (!v) { SN.toast('اكتب المبلغ'); return; }
+  var r = await SN.rpc('sn_customer_pay', { p_job_id: JOB, p_amount: v });
+  SN.toast(r && r.ok ? 'اتسجل' : 'ما اتسجلش');
+  refreshTrack();
+}
+
 async function markDone() {
   await SN.rpc('sn_customer_action', { p_job_id: JOB, p_action: 'done' });
   SN.toast('تم'); refreshTrack();
