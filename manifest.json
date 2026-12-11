@@ -1,0 +1,21 @@
+{
+  "name": "صنايعية منطقتي",
+  "short_name": "صنايعية",
+  "description": "اطلب سباك أو كهربائي أو نجار في منطقتك",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f7f8",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
