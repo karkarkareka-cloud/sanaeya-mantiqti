@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>صنايعية منطقتي - طلب شغل</title>
+<title>صنايعية منطقتي - الصنايعي</title>
 <meta name="theme-color" content="#0f766e">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icon.svg">
 <style>
 :root{
   --bg:#f5f7f8; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#e5e7eb;
@@ -14,7 +14,8 @@
   --r:16px; --sh:0 1px 2px rgba(17,24,39,.06),0 8px 24px rgba(17,24,39,.05);
 }
 *{box-sizing:border-box}
-html,body{margin:0;padding:0}
+html,a{color:inherit;text-decoration:none}
+body{margin:0;padding:0}
 body{font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.6;-webkit-tap-highlight-color:transparent}
 .wrap{max-width:520px;margin:0 auto;padding:14px 14px 96px}
 .hidden{display:none!important}
@@ -211,122 +212,114 @@ window.SN = (function () {
 <script>
 document.getElementById('logo').innerHTML = SN.logo();
 var Q = new URLSearchParams(location.search);
-var T = Q.get('t'), K = Q.get('k');
-var VIEW = null;
+var KEY = Q.get('k');
+var SESS = SN.LSget('trade_sess', '');
+var BOARD = null;
 
-async function load() {
-  if (T) return loadOffer();
-  if (K) return loadHome();
-  SN.el('body').innerHTML = '<div class="card center"><h3>اللينك ناقص</h3><p class="small muted mt8">اطلب اللينك من إدارة التطبيق.</p></div>';
+async function boot() {
+  if (KEY) {
+    try {
+      var r = await SN.rpc('sn_trade_login', { p_key: KEY });
+      if (!r || !r.ok) { SN.el('body').innerHTML = '<div class="card center"><h3>اللينك غلط</h3></div>'; return; }
+      SESS = r.session; SN.LSset('trade_sess', SESS);
+      history.replaceState(null, '', 'job.html');
+    } catch (e) {}
+  }
+  if (!SESS) { SN.el('body').innerHTML = '<div class="card center"><h3>محتاج لينكك</h3><p class="small muted mt8">اطلب اللينك من إدارة التطبيق.</p></div>'; return; }
+  load();
 }
 
-async function loadOffer() {
+async function load() {
   try {
-    var v = await SN.rpc('sn_offer_view', { p_token: T });
-    if (!v || !v.ok) { SN.el('body').innerHTML = '<div class="card center"><h3>اللينك غلط</h3></div>'; return; }
-    VIEW = v; renderOffer();
+    var b = await SN.rpc('sn_board', { p_session: SESS });
+    if (!b || !b.ok) { SN.LSdel('trade_sess'); SN.el('body').innerHTML = '<div class="card center"><h3>الجلسة انتهت</h3><p class="small muted mt8">افتح لينكك تاني.</p></div>'; return; }
+    BOARD = b; render();
   } catch (e) { SN.el('body').innerHTML = '<div class="card center"><h3>مشكلة في الاتصال</h3></div>'; }
 }
 
-function bal(v) {
-  var me = v.me || {};
-  return '<div class="card" style="padding:12px"><div class="row between"><div><b>' + SN.esc(me.name || '') + '</b><div class="small muted">' + (me.rating ? '★ ' + me.rating + ' · ' : '') + (me.jobs_done || 0) + ' شغلانة</div></div>' +
-    '<div style="text-align:center"><div style="font-size:20px;font-weight:900;color:var(--brand)">' + (me.credits || 0) + '</div><div class="small muted">رصيدك</div></div></div>' +
-    (me.free ? '<div class="pill green mt8">شهر مجاني</div>' : (me.credits < 1 ? '<div class="pill red mt8">رصيدك خلص، كلم الإدارة</div>' : '')) +
-    '</div>';
-}
+function money(n) { return Number(n || 0).toLocaleString('ar-EG'); }
 
-function renderOffer() {
-  var v = VIEW, j = v.job, me = v.me || {};
-  var h = bal(v);
-  if (v.mine && ['accepted','confirmed','enroute','done'].indexOf(v.job_status) >= 0) {
-    var c = v.customer || {};
-    h += '<div class="card"><div class="row between"><div><h3>الشغلانة بتاعتك</h3><p class="small muted">' + SN.esc(j.trade_name || SN.tradeName(j.trade)) + ' · ' + SN.esc(j.area_name || SN.areaName(j.area)) + '</p></div><span class="pill ' + (v.job_status==='done'?'green':'blue') + '">' + (v.job_status==='done'?'خلصت':(v.job_status==='enroute'?'في الطريق':'اتقبلت')) + '</span></div>';
-    h += '<div class="kv"><span>العميل</span><b>' + SN.esc(c.name || '') + '</b></div>';
-    h += '<div class="kv"><span>الموبايل</span><b>' + SN.esc(c.phone || '') + '</b></div>';
-    h += '<div class="kv"><span>العنوان</span><b>' + SN.esc(c.address || '') + '</b></div>';
-    if (j.price) h += '<div class="kv"><span>سعرك</span><b>' + Number(j.price).toLocaleString('ar-EG') + ' ج</b></div>';
-    h += '<div class="row mt12" style="gap:8px"><a class="btn" href="tel:' + SN.esc(c.phone) + '">اتصل بالعميل</a></div>';
-    if (['accepted','confirmed'].indexOf(v.job_status) >= 0) h += '<button class="btn sec mt8" onclick="act(\'enroute\')">انا في الطريق</button>';
-    if (['accepted','confirmed','enroute'].indexOf(v.job_status) >= 0) h += '<button class="btn mt8" onclick="act(\'done\')">خلصت الشغلانة</button>';
-    if (['accepted','confirmed'].indexOf(v.job_status) >= 0) h += '<button class="btn danger mt8" onclick="act(\'cancel\')">مش هقدر أروح (اعتذار)</button>';
+function render() {
+  var me = BOARD.me, h = '';
+  h += '<div class="card" style="padding:12px"><div class="row between"><div><b>' + SN.esc(me.name) + '</b>' +
+    '<div class="small muted">' + SN.esc(me.trade_name) + (me.rating ? ' · ★ ' + me.rating : '') + ' · ' + me.jobs_done + ' شغلانة</div></div>' +
+    '<div style="text-align:center"><div style="font-size:20px;font-weight:900;color:var(--brand)">' + me.credits + '</div><div class="small muted">رصيدك</div></div></div>' +
+    (me.free ? '<div class="pill green mt8">شهر مجاني</div>' : (me.credits < 1 ? '<div class="pill red mt8">رصيدك خلص، كلم الإدارة</div>' : '')) + '</div>';
+
+  var a = BOARD.active;
+  if (a) {
+    var st = { accepted: ['blue', 'تم الاتفاق'], confirmed: ['blue', 'تم الاتفاق'], enroute: ['amber', 'بدء العمل'], done: ['green', 'خلصت'] }[a.status] || ['grey', a.status];
+    h += '<div class="card"><div class="row between"><div><h3>الشغلانة اللي معاك</h3><p class="small muted">' + SN.esc(a.trade_name) + ' · ' + SN.esc(a.area_name) + '</p></div><span class="pill ' + st[0] + '">' + st[1] + '</span></div>';
+    if (a.price) h += '<div class="kv"><span>سعرك</span><b>' + money(a.price) + ' ج</b></div>';
+    if (a.customer) {
+      h += '<div class="kv"><span>العميل</span><b>' + SN.esc(a.customer.name) + '</b></div>';
+      h += '<div class="kv"><span>الموبايل</span><b>' + SN.esc(a.customer.phone) + '</b></div>';
+      h += '<div class="kv"><span>العنوان</span><b>' + SN.esc(a.customer.address) + '</b></div>';
+      h += '<a class="btn mt12" href="tel:' + SN.esc(a.customer.phone) + '">اتصل بالعميل</a>';
+    }
+    if (a.status === 'accepted' || a.status === 'confirmed') h += '<button class="btn sec mt8" onclick="act(\'start\')">بدأت العمل</button>';
+    if (a.status !== 'done') h += '<button class="btn mt8" onclick="act(\'done\')">خلصت الشغلانة</button>';
+    if (a.status === 'done') {
+      h += '<div class="mt12"><h3>العميل دفع كام؟</h3><p class="small muted mt8">اكتب المبلغ اللي استلمته كاش، ولازم يطابق اللي العميل كتبه.</p>' +
+        '<label class="field mt8"><span>المبلغ (جنيه)</span><input id="paid" inputmode="numeric" placeholder="مثال: 250"></label>' +
+        '<button class="btn" onclick="payConfirm()">تأكيد المبلغ</button></div>';
+    }
     h += '</div>';
-    if (v.job_status === 'done') h += '<div class="card center"><h3>تمام، ربنا يبارك</h3><p class="small muted mt8">الشغلانة اتسجلت في حسابك.</p></div>';
-    SN.el('body').innerHTML = h;
-    return;
   }
 
-  if (v.result === 'accepted' || v.result === 'lost') {
-    SN.el('body').innerHTML = h + '<div class="card center"><h3>الشغلانة اتاخدت من صنايعي تاني</h3><p class="small muted mt8">هنبعتلك اللي بعدها على طول.</p></div>';
-    return;
+  h += '<div class="card"><div class="row between"><h3>طلبات متاحة في منطقتك</h3><span class="pill grey">' + (BOARD.jobs || []).length + '</span></div>';
+  if (!BOARD.jobs || !BOARD.jobs.length) {
+    h += '<p class="small muted mt8">مفيش طلبات دلوقتي. أول ما يجيلك طلب في صنعتك ومنطقتك هيظهر هنا.</p>';
+  } else {
+    BOARD.jobs.forEach(function (j) {
+      h += '<div class="card" style="box-shadow:none;border:1.5px solid var(--line);padding:12px">' +
+        '<div class="row between"><div><b>' + SN.esc(j.trade_name) + ' · ' + SN.esc(j.area_name) + '</b>' +
+        '<div class="small muted">' + SN.ago(j.created_at) + '</div></div><span class="pill amber">متاح</span></div>' +
+        (j.description ? '<p class="small mt8">' + SN.esc(j.description) + '</p>' : '') +
+        '<label class="field mt8"><span>سعرك للشغلانة (جنيه)</span><input id="p_' + j.id + '" inputmode="numeric" placeholder="مثال: 250"></label>' +
+        '<button class="btn" onclick="accept(\'' + j.id + '\')">أوافق بالسعر ده</button>' +
+        '<button class="btn ghost mt8" onclick="decline(\'' + j.id + '\')">مش مناسب</button>' +
+        '</div>';
+    });
   }
-  if (v.result === 'declined' || v.result === 'expired') {
-    SN.el('body').innerHTML = h + '<div class="card center"><h3>الطلب مش متاح دلوقتي</h3></div>';
-    return;
-  }
-
-  h += '<div class="card"><div class="row between"><div><h3>طلب جديد</h3><p class="small muted">' + SN.esc(j.trade_name || SN.tradeName(j.trade)) + ' · ' + SN.esc(j.area_name || SN.areaName(j.area)) + ' · ' + SN.ago(j.created_at) + '</p></div><span class="pill amber">مستني ردك</span></div>';
-  if (j.description) h += '<p class="mt12">' + SN.esc(j.description) + '</p>';
-  if (j.photo) h += '<img src="' + j.photo + '" style="width:100%;border-radius:12px;margin-top:10px" alt="">';
-  h += '<div class="small muted mt12">العنوان والرقم هيظهروا بعد ما توافق.</div></div>';
-
-  h += '<div class="card"><label class="field"><span>سعرك للشغلانة (جنيه)</span><input id="price" inputmode="numeric" placeholder="مثال: 250"></label>' +
-    '<p class="small muted mb8">لو السعر مش عاجب العميل، الطلب بيتلغي والكريدت بيرجعلك.</p>' +
-    '<button class="btn" onclick="accept()">أوافق على الشغلانة</button>' +
-    '<button class="btn ghost mt8" onclick="decline()">مش فاضي</button></div>';
+  h += '</div>';
+  h += '<div class="card"><h3>إزاي بيشتغل</h3><p class="small muted mt8">الطلب بيوصلك انت وكل صنايعية صنعتك في نفس الحي. أول واحد يقبل بياخد الشغلانة والباقي بتختفي. رقم العميل وعنوانه بيظهروا لك بعد القبول بس. الدفع كاش في إيدك.</p></div>';
   SN.el('body').innerHTML = h;
 }
 
-async function accept() {
-  var p = Number((SN.el('price').value || '').replace(/[^\d.]/g, ''));
-  if (!p) { SN.toast('اكتب سعرك الأول'); return; }
-  var r = await SN.rpc('sn_accept_offer', { p_token: T, p_price: p });
+async function accept(id) {
+  var v = Number((SN.el('p_' + id).value || '').replace(/[^\d.]/g, ''));
+  if (!v) { SN.toast('اكتب سعرك الأول'); return; }
+  var r = await SN.rpc('sn_board_accept', { p_session: SESS, p_job_id: id, p_price: v });
   if (!r || !r.ok) {
     var e = (r && r.error) || '';
-    SN.toast(e === 'no_credits' ? 'رصيدك خلص، كلم الإدارة' : e === 'taken' ? 'الشغلانة اتاخدت' : e === 'paused' ? 'حسابك موقوف' : 'ما اتقبلتش');
-    loadOffer(); return;
-  }
-  SN.toast('اتقبلت، رصيدك ' + r.credits);
-  loadOffer();
+    SN.toast(e === 'taken' ? 'الشغلانة اتاخدت من صنايعي تاني' : e === 'no_credits' ? 'رصيدك خلص، كلم الإدارة' : e === 'paused' ? 'حسابك موقوف' : 'ما اتقبلتش');
+  } else { SN.toast('اتقبلت، بالتوفيق'); }
+  load();
 }
 
-async function decline() {
-  await SN.rpc('sn_decline_offer', { p_token: T });
-  SN.toast('تمام'); loadOffer();
+async function decline(id) {
+  await SN.rpc('sn_board_decline', { p_session: SESS, p_job_id: id });
+  SN.toast('شيلناها من عندك'); load();
 }
 
 async function act(a) {
   if (a === 'done' && !confirm('متأكد إن الشغلانة خلصت؟')) return;
-  if (a === 'cancel' && !confirm('هتعتذر عن الشغلانة؟ الكريدت هيرجعلك.')) return;
-  var r = await SN.rpc('sn_tradesman_action', { p_token: T, p_action: a });
+  var r = await SN.rpc('sn_board_action', { p_session: SESS, p_action: a });
   if (!r || !r.ok) { SN.toast('ما اتنفذش'); return; }
-  SN.toast('تم'); loadOffer();
+  load();
 }
 
-async function loadHome() {
-  try {
-    var v = await SN.rpc('sn_me', { p_key: K });
-    if (!v || !v.ok) { SN.el('body').innerHTML = '<div class="card center"><h3>اللينك غلط</h3></div>'; return; }
-    var me = v.me;
-    var h = '<div class="card"><div class="row between"><div><h3>' + SN.esc(me.name) + '</h3><div class="small muted">' + SN.esc(me.trade_name || SN.tradeName(me.trade)) + ' · ' + (me.rating ? '★ ' + me.rating : 'لسه مفيش تقييم') + '</div></div>' +
-      '<div style="text-align:center"><div style="font-size:26px;font-weight:900;color:var(--brand)">' + me.credits + '</div><div class="small muted">رصيدك</div></div></div>' +
-      '<div class="row mt8" style="gap:6px;flex-wrap:wrap">' + (me.free ? '<span class="pill green">شهر مجاني لحد ' + new Date(me.free_until).toLocaleDateString('ar-EG') + '</span>' : '') + '<span class="pill grey">' + me.jobs_done + ' شغلانة خلصت</span></div></div>';
-    h += '<div class="card"><h3 class="mb8">طلبات مستنية ردك</h3>';
-    if (!v.offers || !v.offers.length) h += '<p class="small muted">مفيش طلبات دلوقتي. سيب الصفحة في الموبايل وهتلاقيها هنا أول ما يجيلك طلب.</p>';
-    else {
-      v.offers.forEach(function (o) {
-        h += '<div class="card" style="padding:12px;box-shadow:none;border:1.5px solid var(--line)"><div class="row between"><div><b>' + SN.esc(o.trade_name || SN.tradeName(o.trade)) + '</b><div class="small muted">' + SN.esc(o.area_name || SN.areaName(o.area)) + ' · ' + SN.ago(o.created_at) + '</div></div><a class="btn sm" href="job.html?t=' + o.token + '">افتح</a></div></div>';
-      });
-    }
-    h += '</div>';
-    h += '<div class="card"><h3>إزاي تاخد شغل</h3><p class="small muted mt8">لما يجيلك طلب في منطقتك وصنعتك، بيظهر هنا. افتحه، اكتب سعرك، وأول واحد يوافق بياخد الشغلانة. العميل بيدفعلك كاش في إيدك.</p></div>';
-    SN.el('body').innerHTML = h;
-    document.getElementById('sub').textContent = 'صفحتك الشخصية';
-  } catch (e) { SN.el('body').innerHTML = '<div class="card center"><h3>مشكلة في الاتصال</h3></div>'; }
+async function payConfirm() {
+  var v = Number((SN.el('paid').value || '').replace(/[^\d.]/g, ''));
+  if (!v) { SN.toast('اكتب المبلغ'); return; }
+  var r = await SN.rpc('sn_board_pay', { p_session: SESS, p_amount: v });
+  SN.toast(r && r.ok ? 'اتسجل، شكراً' : 'ما اتسجلش');
+  load();
 }
 
-load();
-setInterval(function () { if (T) loadOffer(); }, 20000);
+boot();
+setInterval(function () { if (BOARD) load(); }, 25000);
 </script>
 </body>
 </html>
