@@ -15,7 +15,8 @@
   --r:16px; --sh:0 1px 2px rgba(17,24,39,.06),0 8px 24px rgba(17,24,39,.05);
 }
 *{box-sizing:border-box}
-html,body{margin:0;padding:0}
+html,a{color:inherit;text-decoration:none}
+body{margin:0;padding:0}
 body{font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.6;-webkit-tap-highlight-color:transparent}
 .wrap{max-width:520px;margin:0 auto;padding:14px 14px 96px}
 .hidden{display:none!important}
@@ -280,7 +281,7 @@ function areaNames(arr) { return (arr || []).map(SN.areaName).join('، ') || 'ك
 
 async function renderOv() {
   SN.el('body').innerHTML = '<div class="card center"><div class="spinner" style="margin:0 auto"></div></div>';
-  var s = await A('stats'), j = await A('jobs');
+  var s = await A('stats'), j = await A('jobs'), pr = await A('prices');
   JOBS = (j && j.rows) || [];
   var open = JOBS.filter(function (x) { return ['new','accepted','confirmed','enroute'].indexOf(x.status) >= 0; });
   var h = '<div class="grid2">';
@@ -289,6 +290,14 @@ async function renderOv() {
   h += '<div class="stat"><b>' + (s.tradesmen || 0) + '</b><span>صنايعية شغالين</span></div>';
   h += '<div class="stat"><b>' + (s.credits_left || 0) + '</b><span>كريدت متبقي عندهم</span></div>';
   h += '</div>';
+  var prices = (pr && pr.rows) || [];
+  if (prices.length) {
+    h += '<div class="card mt12"><h3 class="mb8">متوسط الأسعار اللي اتدفعت</h3><table><thead><tr><th>الصنعة</th><th>شغلانات</th><th>المتوسط</th><th>من - لـ</th></tr></thead><tbody>';
+    prices.forEach(function (p) {
+      h += '<tr><td>' + SN.esc(p.trade_name) + '</td><td>' + (p.jobs_paid || 0) + '</td><td>' + (p.avg_paid != null ? Number(p.avg_paid).toLocaleString('ar-EG') + ' ج' : '—') + '</td><td class="small muted">' + (p.min_paid != null ? p.min_paid + ' - ' + p.max_paid : '—') + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
   h += '<div class="card mt12"><div class="row between"><h3>آخر الطلبات</h3><button class="btn sm ghost" onclick="tab(\'jb\')">الكل</button></div>';
   if (!open.length) h += '<p class="small muted mt8">مفيش طلبات مفتوحة دلوقتي.</p>';
   open.slice(0, 6).forEach(function (x) { h += jobRow(x); });
@@ -307,6 +316,10 @@ function jobRow(x) {
     '<div class="row between"><div><b>' + SN.esc(SN.tradeName(x.trade)) + ' · ' + SN.esc(SN.areaName(x.area)) + '</b>' +
     '<div class="small muted">' + SN.esc(x.customer_name) + ' · ' + SN.clock(x.created_at) + (x.tradesman ? ' · ' + SN.esc(x.tradesman) : '') + '</div></div>' + stPill(x.status) + '</div>' +
     (x.price ? '<div class="small mt8"><b>السعر: ' + Number(x.price).toLocaleString('ar-EG') + ' ج</b></div>' : '') +
+    (x.paid_customer != null || x.paid_tradesman != null ? '<div class="small mt8">' +
+      (x.paid_customer != null ? 'العميل: ' + Number(x.paid_customer).toLocaleString('ar-EG') + ' ج' : 'العميل: —') +
+      ' · ' + (x.paid_tradesman != null ? 'الصنايعي: ' + Number(x.paid_tradesman).toLocaleString('ar-EG') + ' ج' : 'الصنايعي: —') +
+      (x.payment_status === 'mismatch' ? ' <span class="pill red">محتاج مراجعة</span>' : x.payment_status === 'matched' ? ' <span class="pill green">مطابق</span>' : '') + '</div>' : '') +
     '<div class="row mt8" style="gap:8px"><a class="btn sm ghost" href="tel:' + SN.esc(x.phone) + '">اتصال ' + SN.esc(x.phone) + '</a>' +
     (['new','no_tradesman'].indexOf(x.status) >= 0 ? '<button class="btn sm sec" onclick="assignJob(\'' + x.id + '\')">إسناد</button>' : '') +
     (['new','accepted','confirmed'].indexOf(x.status) >= 0 ? '<button class="btn sm danger" onclick="cancelJob(\'' + x.id + '\')">إلغاء</button>' : '') +
