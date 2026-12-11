@@ -311,15 +311,20 @@ function stPill(s) {
   return '<span class="pill ' + v[0] + '">' + v[1] + '</span>';
 }
 
+function jobPill(x) {
+  if (x.payment_status === 'mismatch') return '<span class="pill red">محتاج مراجعة</span>';
+  return stPill(x.status);
+}
+
 function jobRow(x) {
   return '<div class="card" style="padding:12px">' +
     '<div class="row between"><div><b>' + SN.esc(SN.tradeName(x.trade)) + ' · ' + SN.esc(SN.areaName(x.area)) + '</b>' +
-    '<div class="small muted">' + SN.esc(x.customer_name) + ' · ' + SN.clock(x.created_at) + (x.tradesman ? ' · ' + SN.esc(x.tradesman) : '') + '</div></div>' + stPill(x.status) + '</div>' +
+    '<div class="small muted">' + SN.esc(x.customer_name) + ' · ' + SN.clock(x.created_at) + (x.tradesman ? ' · ' + SN.esc(x.tradesman) : '') + '</div></div>' + jobPill(x) + '</div>' +
     (x.price ? '<div class="small mt8"><b>السعر: ' + Number(x.price).toLocaleString('ar-EG') + ' ج</b></div>' : '') +
     (x.paid_customer != null || x.paid_tradesman != null ? '<div class="small mt8">' +
       (x.paid_customer != null ? 'العميل: ' + Number(x.paid_customer).toLocaleString('ar-EG') + ' ج' : 'العميل: —') +
       ' · ' + (x.paid_tradesman != null ? 'الصنايعي: ' + Number(x.paid_tradesman).toLocaleString('ar-EG') + ' ج' : 'الصنايعي: —') +
-      (x.payment_status === 'mismatch' ? ' <span class="pill red">محتاج مراجعة</span>' : x.payment_status === 'matched' ? ' <span class="pill green">مطابق</span>' : '') + '</div>' : '') +
+      (x.payment_status === 'matched' ? ' <span class="pill green">مطابق</span>' : '') + '</div>' : '') +
     '<div class="row mt8" style="gap:8px"><a class="btn sm ghost" href="tel:' + SN.esc(x.phone) + '">اتصال ' + SN.esc(x.phone) + '</a>' +
     (['new','no_tradesman'].indexOf(x.status) >= 0 ? '<button class="btn sm sec" onclick="assignJob(\'' + x.id + '\')">إسناد</button>' : '') +
     (['new','accepted','confirmed'].indexOf(x.status) >= 0 ? '<button class="btn sm danger" onclick="cancelJob(\'' + x.id + '\')">إلغاء</button>' : '') +
