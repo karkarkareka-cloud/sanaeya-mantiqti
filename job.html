@@ -221,16 +221,40 @@ var KEY = Q.get('k');
 var SESS = SN.LSget('trade_sess', '');
 var BOARD = null;
 
+function msgBox(title, body) {
+  SN.el('body').innerHTML = '<div class="card center"><h3>' + title + '</h3>' +
+    '<p class="small muted mt8">' + body + '</p></div>';
+}
+
+async function renewSession() {
+  var dev = SN.LSget('trade_dev', '');
+  if (!dev) return false;
+  try {
+    var r = await SN.rpc('sn_trade_session', { p_device: dev });
+    if (r && r.ok && r.session) { SESS = r.session; SN.LSset('trade_sess', SESS); return true; }
+  } catch (e) {}
+  return false;
+}
+
 async function boot() {
   if (KEY) {
     try {
       var r = await SN.rpc('sn_trade_login', { p_key: KEY });
-      if (!r || !r.ok) { SN.el('body').innerHTML = '<div class="card center"><h3>اللينك غلط</h3></div>'; return; }
-      SESS = r.session; SN.LSset('trade_sess', SESS);
-      history.replaceState(null, '', 'job.html');
+      if (r && r.ok) {
+        SESS = r.session; SN.LSset('trade_sess', SESS);
+        if (r.device) SN.LSset('trade_dev', r.device);
+        history.replaceState(null, '', 'job.html');
+      } else {
+        var e = (r && r.error) || 'link';
+        if (e === 'used') msgBox('اللينك ده اتفتح قبل كده', 'لينك الدعوة بيشتغل مرة واحدة بس عشان محدش يقدر يدخل بحسابك. لو انت اللي فتحته قبل كده، كلم الإدارة تجيبلك لينك جديد.');
+        else if (e === 'link_expired') msgBox('اللينك انتهت صلاحيته', 'صلاحية لينك الدعوة 72 ساعة. كلم الإدارة تجيبلك لينك جديد.');
+        else msgBox('اللينك غلط', 'اللينك مش صحيح. كلم الإدارة تجيبلك لينك جديد.');
+        return;
+      }
     } catch (e) {}
   }
-  if (!SESS) { SN.el('body').innerHTML = '<div class="card center"><h3>محتاج لينكك</h3><p class="small muted mt8">اطلب اللينك من إدارة التطبيق.</p></div>'; return; }
+  if (!SESS) { await renewSession(); }
+  if (!SESS) { msgBox('محتاج لينكك', 'افتح لينك الدعوة اللي جالك من الإدارة عشان تشوف طلباتك.'); return; }
   load();
 }
 
@@ -240,6 +264,7 @@ async function load() {
     if (!b || !b.ok) {
       var exp = !!(b && b.error === 'expired');
       SN.LSdel('trade_sess');
+      if (await renewSession()) { load(); return; }
       SN.el('body').innerHTML = '<div class="card center">' +
         '<h3>' + (exp ? 'انتهت جلستك' : 'محتاج لينكك تاني') + '</h3>' +
         '<p class="small muted mt8">' + (exp
