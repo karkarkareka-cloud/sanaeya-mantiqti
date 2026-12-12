@@ -105,6 +105,11 @@ th{color:var(--muted);font-size:12px;font-weight:800}
 .tabs5:after{content:none}
 .tabs5 .tab{font-size:11.5px;padding:9px 2px;text-align:center;white-space:normal;line-height:1.25;flex:none}
 
+/* شيت شرح التثبيت */
+#installHelp{position:fixed;inset:0;background:rgba(17,24,39,.45);display:none;align-items:flex-end;z-index:80}
+#installHelp.on{display:flex}
+#installHelp .sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+
 </style>
 </head>
 <body>
@@ -338,9 +343,57 @@ async function renderJb() {
   SN.el('body').innerHTML = JOBS.map(jobRow).join('');
 }
 
+function linkState(t) {
+  var L = t._link;
+  if (!L) return { text: '', cls: 'grey' };
+  if (L.link_used_at) return { text: 'اللينك اتفتح خلاص', cls: 'grey' };
+  if (!L.link_expires_at) return { text: 'لينك قديم من غير صلاحية', cls: 'red' };
+  var ms = new Date(L.link_expires_at).getTime() - Date.now();
+  if (ms <= 0) return { text: 'اللينك انتهت صلاحيته', cls: 'red' };
+  var hrs = Math.floor(ms / 3600000);
+  return { text: 'اللينك شغال كمان ' + (hrs >= 1 ? hrs + ' ساعة' : 'أقل من ساعة'), cls: 'green' };
+}
+
+function linkLine(t) {
+  var st = linkState(t);
+  var devs = t._link && t._link.devices ? t._link.devices : 0;
+  var h = '<div class="row mt12" style="gap:8px;flex-wrap:wrap">';
+  if (st.text) h += '<span class="pill ' + st.cls + '">' + st.text + '</span>';
+  h += '<span class="pill ' + (devs ? 'blue' : 'grey') + '">' + (devs ? devs + ' جهاز مربوط' : 'مفيش جهاز مربوط') + '</span>';
+  h += '</div>';
+  return h;
+}
+
+function linkBtn(t) {
+  var st = linkState(t);
+  var canSend = !(t._link && (t._link.link_used_at || st.cls === 'red'));
+  if (!canSend) return '';
+  return '<button class="btn sm sec" onclick="copyLink(\'' + t.link_token + '\',\'' + SN.esc(t.name).replace(/'/g, '') + '\')">لينك الصنايعي</button>';
+}
+
+async function reissueLink(id) {
+  if (!confirm('لينك جديد؟ اللينك القديم هيقف وكل الأجهزة المربوطة هتخرج.')) return;
+  var r = await SN.rpc('sn_admin_reissue_link', { p_tradesman_id: id });
+  if (!r || !r.ok) { SN.toast('ما اتعملش'); return; }
+  var t = TRADESMEN.filter(function (x) { return x.id === id; })[0];
+  copyLink(r.token, t ? t.name : '');
+  renderTr();
+}
+
+async function revokeDevices(id) {
+  if (!confirm('تقطع كل أجهزة الصنايعي؟ هيحتاج لينك جديد يدخل بيه.')) return;
+  var r = await SN.rpc('sn_admin_revoke_devices', { p_tradesman_id: id });
+  SN.toast(r && r.ok ? 'اتقطعت' : 'ما اتنفذش');
+  renderTr();
+}
+
 async function renderTr() {
   SN.el('body').innerHTML = '<div class="card center"><div class="spinner" style="margin:0 auto"></div></div>';
   var r = await A('tradesmen'); TRADESMEN = (r && r.rows) || [];
+  var lr = await SN.rpc('sn_admin_links', {});
+  var LINKS = {};
+  if (lr && lr.ok && lr.rows) lr.rows.forEach(function (x) { LINKS[x.id] = x; });
+  TRADESMEN.forEach(function (t) { t._link = LINKS[t.id] || null; });
   var h = '<button class="btn mb8" onclick="addForm()">+ ضيف صنايعي</button>';
   h += '<div id="addBox"></div>';
   if (!TRADESMEN.length) h += '<div class="card center"><h3>مفيش صنايعية مسجلين</h3><p class="small muted mt8">سجل أول صنايعي وهاتلينك يفتحه على موبايله.</p></div>';
@@ -353,9 +406,12 @@ async function renderTr() {
       '<div class="row mt12" style="gap:8px;flex-wrap:wrap">' +
       (free ? '<span class="pill green">شهر مجاني</span>' : '<span class="pill grey">الشهر خلص</span>') +
       (t.status === 'active' ? '<span class="pill green">شغال</span>' : '<span class="pill red">موقوف</span>') + '</div>' +
+      linkLine(t) +
       '<div class="row mt12" style="gap:8px;flex-wrap:wrap">' +
       '<button class="btn sm" onclick="topup(\'' + t.id + '\')">شحن رصيد</button>' +
-      '<button class="btn sm sec" onclick="copyLink(\'' + t.link_token + '\',\'' + SN.esc(t.name).replace(/'/g, '') + '\')">لينك الصنايعي</button>' +
+      linkBtn(t) +
+      '<button class="btn sm sec" onclick="reissueLink(\'' + t.id + '\')">لينك جديد</button>' +
+      '<button class="btn sm ghost" onclick="revokeDevices(\'' + t.id + '\')">قطع الأجهزة</button>' +
       '<button class="btn sm ghost" onclick="toggleStatus(\'' + t.id + '\',\'' + t.status + '\')">' + (t.status === 'active' ? 'إيقاف' : 'تشغيل') + '</button>' +
       '</div></div>';
   });
