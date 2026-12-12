@@ -104,6 +104,11 @@ th{color:var(--muted);font-size:12px;font-weight:800}
 .tabs5:after{content:none}
 .tabs5 .tab{font-size:11.5px;padding:9px 2px;text-align:center;white-space:normal;line-height:1.25;flex:none}
 
+/* شيت شرح التثبيت */
+#installHelp{position:fixed;inset:0;background:rgba(17,24,39,.45);display:none;align-items:flex-end;z-index:80}
+#installHelp.on{display:flex}
+#installHelp .sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+
 </style>
 </head>
 <body>
@@ -232,7 +237,18 @@ async function boot() {
 async function load() {
   try {
     var b = await SN.rpc('sn_board', { p_session: SESS });
-    if (!b || !b.ok) { SN.LSdel('trade_sess'); SN.el('body').innerHTML = '<div class="card center"><h3>الجلسة انتهت</h3><p class="small muted mt8">افتح لينكك تاني.</p></div>'; return; }
+    if (!b || !b.ok) {
+      var exp = !!(b && b.error === 'expired');
+      SN.LSdel('trade_sess');
+      SN.el('body').innerHTML = '<div class="card center">' +
+        '<h3>' + (exp ? 'انتهت جلستك' : 'محتاج لينكك تاني') + '</h3>' +
+        '<p class="small muted mt8">' + (exp
+          ? 'جلسة الصنايعي بتقفل بعد 12 ساعة. افتح لينكك من الإدارة تاني وكمّل من غير ما تعيد أي حاجة.'
+          : 'افتح لينكك من الإدارة عشان تشوف طلباتك.') + '</p>' +
+        '<p class="small muted mt8">شغلك اللي مسجل وطلباتك وفلوسك محفوظة زي ما هي.</p>' +
+        '</div>';
+      return;
+    }
     BOARD = b; render();
   } catch (e) { SN.el('body').innerHTML = '<div class="card center"><h3>مشكلة في الاتصال</h3></div>'; }
 }
@@ -250,6 +266,7 @@ function render() {
   if (a) {
     var st = { accepted: ['blue', 'تم الاتفاق'], confirmed: ['blue', 'تم الاتفاق'], enroute: ['amber', 'بدء العمل'], done: ['green', 'خلصت'] }[a.status] || ['grey', a.status];
     h += '<div class="card"><div class="row between"><div><h3>الشغلانة اللي معاك</h3><p class="small muted">' + SN.esc(a.trade_name) + ' · ' + SN.esc(a.area_name) + '</p></div><span class="pill ' + st[0] + '">' + st[1] + '</span></div>';
+    if (a.photo) h += '<img src="' + SN.esc(a.photo) + '" alt="صورة المشكلة" style="width:100%;border-radius:12px;margin-top:10px">';
     if (a.price) h += '<div class="kv"><span>سعرك</span><b>' + money(a.price) + ' ج</b></div>';
     if (a.customer) {
       h += '<div class="kv"><span>العميل</span><b>' + SN.esc(a.customer.name) + '</b></div>';
